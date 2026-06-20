@@ -1,0 +1,19 @@
+# built binaries
+/screenscraper
+/screenscraper.exe
+/dist/
+
+# secrets / local env files
+*.env
+.env
+env
+
+# downloaded media (this CLI writes media files into the working dir by default)
+*.png
+*.jpg
+*.jpeg
+*.mp4
+
+# OS cruft
+.DS_Store
+Thumbs.db
