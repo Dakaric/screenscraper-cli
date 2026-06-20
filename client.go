@@ -272,13 +272,17 @@ func (c *Client) getRaw(endpoint string, params url.Values) ([]byte, error) {
 	return []byte(trimmed), nil
 }
 
-// getURL assembles the full request URL: base + endpoint with auth params and
-// the caller's params merged in. The caller's params win on a key clash, but the
-// six auth keys are reserved names a command never sets, so in practice they are
-// additive. This is the only function that ever puts credentials into a URL.
+// getURL assembles the full request URL: base + endpoint, the caller's params
+// first and the six auth params applied LAST so they always win. That way a
+// caller — notably the `api` passthrough, which forwards arbitrary key=value —
+// can never clobber output=json or override the credentials by passing a
+// colliding key. This is the only function that ever puts credentials into a URL.
 func (c *Client) getURL(endpoint string, params url.Values) string {
-	v := c.authParams()
+	v := url.Values{}
 	for key, vals := range params {
+		v[key] = vals
+	}
+	for key, vals := range c.authParams() {
 		v[key] = vals
 	}
 	return c.cfg.BaseURL + endpoint + "?" + v.Encode()

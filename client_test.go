@@ -3,9 +3,37 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
+
+// TestGetURLAuthParamsWinOverCallerParams locks the invariant that the six auth
+// params are applied last: the `api` passthrough forwards arbitrary key=value, so
+// a caller must never be able to override output=json or the credentials.
+func TestGetURLAuthParamsWinOverCallerParams(t *testing.T) {
+	c := newClient(Config{
+		BaseURL: "https://api.screenscraper.fr/api2/", SoftName: "screenscraper-cli",
+		DevID: "dev", DevPassword: "devpw", SSID: "user", SSPassword: "userpw",
+	})
+	raw := c.getURL("jeuInfos.php", url.Values{
+		"output": {"xml"}, "ssid": {"attacker"}, "gameid": {"5"},
+	})
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	q := u.Query()
+	if q.Get("output") != "json" {
+		t.Errorf("output = %q, want json (auth must win over caller)", q.Get("output"))
+	}
+	if q.Get("ssid") != "user" {
+		t.Errorf("ssid = %q, want user (credentials must not be overridable)", q.Get("ssid"))
+	}
+	if q.Get("gameid") != "5" {
+		t.Errorf("gameid = %q, want 5 (non-colliding caller param must survive)", q.Get("gameid"))
+	}
+}
 
 // newTestClient points a Client at an httptest server so the HTTP plumbing,
 // the six-parameter auth, the envelope decoding, and the plaintext-error
